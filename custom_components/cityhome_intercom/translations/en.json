@@ -1,12 +1,15 @@
 {
   "config": {
     "abort": {
-      "already_configured": "Device is already configured"
+      "already_configured": "Device is already configured",
+      "reauth_successful": "Reauthentication successful"
     },
     "error": {
       "confirmation_failed": "Confirmation failed",
       "authorization_failed": "Invalid authentication",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "cannot_connect": "Service unavailable",
+      "wrong_account": "Enter the original account phone number"
     },
     "step": {
       "user": {
@@ -19,6 +22,24 @@
           "confirm_code": "Confirm code"
         }
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "journal": "Event log",
+          "interval": "Polling interval (30–3600 seconds)",
+          "source": "Android Last notification (sensor.xxx)",
+          "package": "CityHome Android package",
+          "unread": "Unread message count",
+          "relay_key": "CityBridge key (overrides Android sensor)"
+        }
+      }
+    },
+    "error": {
+      "pair": "Set both notification sensor and package or leave both blank",
+      "bad_key": "Copy the key from CityBridge"
     }
   }
 }

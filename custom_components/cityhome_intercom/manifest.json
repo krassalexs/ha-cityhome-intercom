@@ -3,9 +3,13 @@
   "name": "Домофон Город Телеком (CityHome)",
   "documentation": "https://github.com/krassalexs/ha-cityhome-intercom",
   "issue_tracker": "https://github.com/krassalexs/ha-cityhome-intercom/issues",
-  "codeowners": ["@krassalexs"],
-  "requirements": ["transliterate", "aiohttp>=3.9.3"],
-  "iot_class": "cloud_push",
+  "codeowners": [
+    "@krassalexs"
+  ],
+  "iot_class": "cloud_polling",
   "config_flow": true,
-  "version": "0.1.1"
+  "version": "0.3.1",
+  "dependencies": [
+    "persistent_notification", "webhook"
+  ]
 }

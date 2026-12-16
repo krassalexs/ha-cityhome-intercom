@@ -1,9 +1,4 @@
-import homeassistant.helpers.config_validation as cv
-import voluptuous as vol
-
-
-DOMAIN = 'cityhome_intercom'
-API = "api"
+DOMAIN = "cityhome_intercom"
 CONF_PHONE_NUMBER = "phone_number"
 CONF_CONFIRM_CODE = "confirm_code"
 

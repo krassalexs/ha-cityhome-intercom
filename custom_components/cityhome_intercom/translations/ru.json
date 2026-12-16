@@ -1,12 +1,15 @@
 {
   "config": {
     "abort": {
-      "already_configured": "Устройство уже настроено"
+      "already_configured": "Устройство уже настроено",
+      "reauth_successful": "Авторизация обновлена"
     },
     "error": {
       "confirmation_failed": "Ошибка подтверждения",
       "authorization_failed": "Ошибка аутентификации",
-      "unknown": "Неизвестная ошибка"
+      "unknown": "Неизвестная ошибка",
+      "cannot_connect": "Сервис временно недоступен",
+      "wrong_account": "Введите номер исходного аккаунта"
     },
     "step": {
       "user": {
@@ -19,6 +22,24 @@
           "confirm_code": "Код подтверждения"
         }
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "journal": "Журнал событий",
+          "interval": "Интервал журнала (30–3600 секунд)",
+          "source": "Android Last notification (sensor.xxx)",
+          "package": "Пакет Android-приложения CityHome",
+          "unread": "Счётчик непрочитанных сообщений",
+          "relay_key": "Ключ CityBridge (приоритет над датчиком Android)"
+        }
+      }
+    },
+    "error": {
+      "pair": "Укажите и датчик, и пакет приложения или оставьте оба поля пустыми",
+      "bad_key": "Скопируйте ключ из CityBridge"
     }
   }
 }

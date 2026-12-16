@@ -1,40 +1,58 @@
-import logging
 from homeassistant.components.button import ButtonEntity
-from .const import DOMAIN, API
+from homeassistant.exceptions import HomeAssistantError
 
-_LOGGER = logging.getLogger(__name__)
+from .const import DOMAIN
+from .coordinator import doors
+from .exceptions import CityHomeAuthError, CityHomeError
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
-    entities = []
-    api = hass.data[DOMAIN][API]
-    response = await api.get_address_list()
+    coord = config_entry.runtime_data.addresses
+    added = set()
 
-    for address in response:
-        for door in address.get("doors", {}):
-            address_name = address["address"]
-            house_id = address["houseId"]
-            domophone_id = door["domophoneId"]
-            door_id = door["doorId"]
-            door_type = door["icon"]
-            door_name = door["name"]
-            entities.append(IntercomDoor(api, address_name, house_id, domophone_id, door_id, door_type, door_name))
+    def discover():
+        entities = []
+        for uid, (house, door) in doors(coord.data).items():
+            if uid not in added:
+                added.add(uid)
+                entities.append(
+                    IntercomDoor(
+                        config_entry.runtime_data.api,
+                        config_entry,
+                        house,
+                        door["domophoneId"],
+                        door["doorId"],
+                        door.get("icon"),
+                        door["name"],
+                    )
+                )
+        if entities:
+            async_add_entities(entities)
 
-    async_add_entities(entities, True)
+    config_entry.async_on_unload(coord.async_add_listener(discover))
+    discover()
 
 
 class IntercomDoor(ButtonEntity):
     _attr_has_entity_name = True
 
-    def __init__(self, api, address_name: str, house_id: str,
-                 domophone_id: str, door_id: int, door_type: str, door_name: str):
+    def __init__(
+        self,
+        api,
+        entry,
+        house_id: str,
+        domophone_id: str,
+        door_id: int,
+        door_type: str,
+        door_name: str,
+    ):
         self._api = api
-        self._address_name = address_name
+        self._entry = entry
         self._house_id = house_id
         self._domophone_id = domophone_id
         self._door_id = door_id
         self._name = door_name
-        self._attr_icon = f"mdi:{'door' if door_type == "entrance" else "gate"}"
+        self._attr_icon = "mdi:door" if door_type == "entrance" else "mdi:gate"
 
     @property
     def unique_id(self):
@@ -51,13 +69,30 @@ class IntercomDoor(ButtonEntity):
             "name": self._name,
             "manufacturer": "Город Телеком",
             "model": "CityHome Intercom",
-            "via_device": (DOMAIN, self.unique_id),
         }
 
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._entry.runtime_data.addresses.async_add_listener(
+                self.async_write_ha_state
+            )
+        )
+
+    @property
+    def available(self):
+        coord = self._entry.runtime_data.addresses
+        item = doors(coord.data).get(self.unique_id)
+        return bool(coord.last_update_success and item and not item[1].get("blocked"))
+
     async def async_press(self):
+        if self._entry is not None and not self.available:
+            raise HomeAssistantError("Door unavailable")
+
         try:
-            response = await self._api.open_door(self._domophone_id, self._door_id)
-            if not response:
-                _LOGGER.error(f"Failed to open the door {self._name}. Response: {response}")
-        except Exception as e:
-            _LOGGER.error(f"Error opening the door {self._name}: {e}")
+            await self._api.open_door(self._domophone_id, self._door_id)
+        except CityHomeAuthError as err:
+            self._entry.async_start_reauth(self.hass)
+            raise HomeAssistantError("CityHome requires reauthentication") from err
+        except CityHomeError as err:
+            raise HomeAssistantError(f"Door opening was not confirmed: {err}") from err
