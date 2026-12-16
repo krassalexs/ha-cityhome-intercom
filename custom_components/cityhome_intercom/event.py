@@ -5,7 +5,6 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event
 
-from . import relay
 from .const import DOMAIN
 from .coordinator import TYPES
 
@@ -46,7 +45,10 @@ class IntercomEvents(EventEntity):
         if journal:
             self.async_on_remove(journal.async_add_listener(self.log_changed))
         if self.entry.options.get("relay_key"):
-            relay.install(self)
+            bridge = self.entry.runtime_data.relay
+            fallback = bridge.emit
+            bridge.emit = self.incoming
+            self.async_on_remove(lambda: setattr(bridge, "emit", fallback))
             return
         source = self.entry.options.get("source")
         if source and self.entry.options.get("package"):

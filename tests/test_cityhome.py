@@ -83,6 +83,7 @@ async def test_setup_failure(status, error):
         data={"access_token": "test"},
         state=ConfigEntryState.SETUP_IN_PROGRESS,
         pref_disable_polling=False,
+        options={},
     )
     with (
         patch(

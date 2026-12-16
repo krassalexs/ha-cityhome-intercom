@@ -1,8 +1,9 @@
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt
 
 from .coordinator import doors
+from .relay import StatusMixin
 
 
 def last_call(rows):
@@ -31,6 +32,16 @@ async def async_setup_entry(hass, entry, async_add_entities):
             lambda data: dt.now().isoformat(timespec="seconds"),
         ),
     ]
+    if d.relay:
+        sensors.extend(
+            BridgeTime(entry, key, title)
+            for key, title in (
+                ("last_seen", "Последняя связь с HA"),
+                ("firebase_at", "Проверка Firebase"),
+                ("last_push", "Последний push FCM"),
+                ("last_registration", "Регистрация CityHome"),
+            )
+        )
     if d.unread:
         sensors.append(
             Value(
@@ -87,3 +98,12 @@ class Value(CoordinatorEntity, SensorEntity):
     def _handle_coordinator_update(self):
         self.read()
         super()._handle_coordinator_update()
+
+
+class BridgeTime(StatusMixin, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self):
+        stamp = getattr(self.relay, self.key)
+        return dt.utc_from_timestamp(stamp) if stamp else None

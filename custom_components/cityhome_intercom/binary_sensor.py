@@ -5,10 +5,23 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import doors
+from .relay import StatusMixin
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Connectivity(entry), Blocked(entry)])
+    entities = [Connectivity(entry), Blocked(entry)]
+    if entry.runtime_data.relay:
+        entities.extend(
+            BridgeStatus(entry, key, title)
+            for key, title in (
+                ("online", "Связь с HA"),
+                ("firebase_ok", "Firebase Installations"),
+                ("token_ready", "Токен FCM доступен"),
+                ("registered", "Подписка CityHome"),
+                ("listener", "Слушатель Android"),
+            )
+        )
+    async_add_entities(entities)
 
 
 class Connectivity(CoordinatorEntity, BinarySensorEntity):
@@ -39,3 +52,17 @@ class Blocked(CoordinatorEntity, BinarySensorEntity):
     @property
     def is_on(self):
         return any(d.get("blocked") for _, d in doors(self.coordinator.data).values())
+
+
+class BridgeStatus(StatusMixin, BinarySensorEntity):
+    @property
+    def available(self):
+        if self.key == "online":
+            return True
+        return self.relay.online and self.relay.mode == (
+            "local" if self.key == "listener" else "fcm"
+        )
+
+    @property
+    def is_on(self):
+        return getattr(self.relay, self.key)

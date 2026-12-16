@@ -4,11 +4,16 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DOMAIN
 from .coordinator import doors
 from .exceptions import CityHomeAuthError, CityHomeError
+from .relay import StatusMixin
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coord = config_entry.runtime_data.addresses
     added = set()
+    if config_entry.runtime_data.relay:
+        async_add_entities(
+            [Repair(config_entry, "renew", "Обновить подписку CityHome")]
+        )
 
     def discover():
         entities = []
@@ -96,3 +101,24 @@ class IntercomDoor(ButtonEntity):
             raise HomeAssistantError("CityHome requires reauthentication") from err
         except CityHomeError as err:
             raise HomeAssistantError(f"Door opening was not confirmed: {err}") from err
+
+
+class Repair(StatusMixin, ButtonEntity):
+    @property
+    def available(self):
+        return bool(
+            self.relay.online
+            and self.relay.mode == "fcm"
+            and self.relay.desired
+            and self.relay.token_ready
+        )
+
+    async def async_press(self):
+        async with self.relay.lock:
+            if not self.available:
+                raise HomeAssistantError("No current FCM token")
+            self.relay.next_attempt = 0
+            status = await self.relay.reconcile(self.hass)
+            self.relay.notify()
+            if status:
+                raise HomeAssistantError("CityHome registration failed")

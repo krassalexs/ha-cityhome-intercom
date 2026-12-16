@@ -12,6 +12,7 @@ from .api import IntercomAPI
 from .const import PARAM_ACCESS_TOKEN
 from .coordinator import Journal, make_coordinator
 from .exceptions import CityHomeAuthError
+from .relay import Relay, install
 
 PLATFORMS = [
     Platform.BUTTON,
@@ -31,6 +32,7 @@ class CityHomeData:
     journal: DataUpdateCoordinator | None
     health: DataUpdateCoordinator
     unread: DataUpdateCoordinator | None
+    relay: Relay | None = None
 
 
 async def reload_entry(hass, entry):
@@ -44,7 +46,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[CityHomeData
     except CityHomeAuthError as err:
         raise ConfigEntryAuthFailed(str(err)) from err
     addresses = make_coordinator(hass, entry, "addresses", 1800, api.get_address_list)
-    await addresses.async_config_entry_first_refresh()
+    if not entry.options.get("relay_key"):
+        await addresses.async_config_entry_first_refresh()
+    else:
+        await addresses.async_refresh()
     cameras = make_coordinator(hass, entry, "cameras", 900, api.get_cameras_list)
     journal = None
     health = make_coordinator(hass, entry, "ping", 300, api.ping)
@@ -60,6 +65,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[CityHomeData
         tasks.append(journal.async_refresh())
     await asyncio.gather(*tasks)
     entry.runtime_data = CityHomeData(api, addresses, cameras, journal, health, unread)
+    if entry.options.get("relay_key"):
+        entry.runtime_data.relay = install(hass, entry)
     entry.async_on_unload(entry.add_update_listener(reload_entry))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
