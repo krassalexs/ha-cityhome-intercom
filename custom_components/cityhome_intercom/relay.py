@@ -88,7 +88,7 @@ class Relay:
                 self.notify()
 
     async def handle(self, hass, hook, request):
-        if request.content_length is None or request.content_length > 4096:
+        if request.content_length is None or request.content_length > 65536:
             return web.Response(status=400)
         raw = await request.read()
         signature = hmac.new(self.key, raw, "sha256").hexdigest()
@@ -114,6 +114,36 @@ class Relay:
             return web.Response(status=409)
         self.seen = {k: v for k, v in self.seen.items() if now - v <= 40}
         if uid in self.seen or action == "test":
+            return web.Response(text="OK")
+        if action == "push":
+            payload = msg.get("push")
+            if not isinstance(payload, dict) or not isinstance(
+                payload.get("data"), dict
+            ):
+                return web.Response(status=400)
+            data = payload["data"]
+            sent = payload.get("sent_time")
+            # The signed envelope is fresh even if FCM delivered an old message.
+            ringing = (
+                "server" in data
+                and data.get("action") != "newAddress"
+                and type(sent) is int
+                and -5000 <= int(time() * 1000) - sent <= 30000
+            )
+            self.seen[uid] = now
+            self.last_seen = self.last_push = now
+            hass.bus.async_fire(
+                f"{DOMAIN}_push",
+                {
+                    **payload,
+                    "entry_id": self.entry.entry_id,
+                    "source": "fcm",
+                    "incoming_call": ringing,
+                },
+            )
+            if ringing:
+                self.emit("fcm")
+            self.notify()
             return web.Response(text="OK")
         if action in ("call", "local"):
             # Never queue an incoming call behind a slow registration request.
